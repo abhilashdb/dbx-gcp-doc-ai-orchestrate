@@ -1,0 +1,32 @@
+bundle:
+  name: doc-ai-extractor
+
+workspace:
+  host: <your-workspace-url>
+  profile: <your-cli-profile>
+
+resources:
+  apps:
+    doc-ai-extractor:
+      name: doc-ai-extractor
+      source_code_path: ./api
+      resources:
+        - name: gcp-sa-key
+          secret:
+            scope: doc-ai
+            key: gcp-sa-key-json
+            permission: READ
+        - name: lakebase-pwd
+          secret:
+            scope: doc-ai
+            key: lakebase-password
+            permission: READ
+        - name: staging-volume
+          uc_securable:
+            securable_full_name: <catalog>.<schema>.<volume>
+            securable_type: VOLUME
+            permission: WRITE_VOLUME
+
+    # doc-ai-tester is managed outside DABs (via API) because it needs
+    # an 'app' resource type which DABs terraform provider doesn't support yet.
+    # Deploy with: databricks apps deploy doc-ai-tester --source-code-path ...

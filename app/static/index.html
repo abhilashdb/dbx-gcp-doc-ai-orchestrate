@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Doc AI Extraction Tester</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f6f8; color: #1b1f23; padding: 24px; }
+    h1 { font-size: 22px; margin-bottom: 20px; }
+    h2 { font-size: 16px; margin-bottom: 12px; color: #444; }
+
+    .config-bar {
+      background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px;
+      margin-bottom: 20px; display: flex; gap: 12px; align-items: end; flex-wrap: wrap;
+    }
+    .config-bar label { font-size: 12px; font-weight: 600; color: #666; display: block; margin-bottom: 4px; }
+    .config-bar button { padding: 8px 16px; background: #0073e6; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+    .config-bar button:hover { background: #005bb5; }
+
+    .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; }
+
+    .step { margin-bottom: 16px; padding: 12px; background: #fafafa; border-radius: 6px; border: 1px solid #eee; }
+    .step-header { font-weight: 600; font-size: 13px; margin-bottom: 8px; color: #333; }
+    .step-status { font-size: 12px; padding: 3px 8px; border-radius: 10px; display: inline-block; margin-left: 8px; }
+    .step-status.pending { background: #eee; color: #888; }
+    .step-status.running { background: #fff3cd; color: #856404; }
+    .step-status.done { background: #d4edda; color: #155724; }
+    .step-status.error { background: #f8d7da; color: #721c24; }
+
+    button.action {
+      padding: 6px 14px; background: #0073e6; color: #fff; border: none;
+      border-radius: 4px; cursor: pointer; font-size: 12px; margin-top: 6px;
+    }
+    button.action:hover { background: #005bb5; }
+    button.action:disabled { background: #aaa; cursor: not-allowed; }
+
+    input[type="file"] { font-size: 12px; margin-top: 4px; }
+    input.field { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; width: 100%; margin-top: 4px; }
+
+    .path-display {
+      font-size: 11px; color: #0073e6; background: #f0f7ff; padding: 4px 8px;
+      border-radius: 4px; margin-top: 6px; font-family: 'Menlo', monospace; word-break: break-all;
+    }
+
+    .log-area {
+      margin-top: 16px; background: #1e1e1e; color: #d4d4d4; padding: 12px;
+      border-radius: 6px; font-family: 'Menlo', 'Consolas', monospace; font-size: 11px;
+      max-height: 200px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+    }
+
+    .result-json {
+      background: #1e1e1e; color: #d4d4d4; padding: 12px; border-radius: 6px;
+      font-family: 'Menlo', 'Consolas', monospace; font-size: 11px;
+      max-height: 300px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+      margin-top: 8px;
+    }
+
+    .health-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; margin-left: 8px; }
+    .health-badge.ok { background: #d4edda; color: #155724; }
+    .health-badge.bad { background: #f8d7da; color: #721c24; }
+
+    /* Bounding box viewer */
+    .bbox-viewer { margin-top: 12px; }
+    .bbox-container {
+      position: relative; display: inline-block; border: 1px solid #ccc; border-radius: 4px;
+      max-width: 100%; overflow: hidden; background: #f9f9f9;
+    }
+    .bbox-container img { max-width: 100%; display: block; }
+    .bbox-container canvas { max-width: 100%; display: block; cursor: crosshair; }
+    .bbox-overlay {
+      position: absolute; top: 0; left: 0;
+    }
+    .bbox-tooltip {
+      width: 300px;
+      background: #fff; border: 2px solid #f0a030; border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    }
+    .bbox-tooltip-header {
+      background: #fef3e0; padding: 8px 12px; font-size: 11px; font-weight: 600; color: #8a5a00;
+      border-bottom: 1px solid #f0d090; border-radius: 6px 6px 0 0;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .bbox-tooltip-close {
+      cursor: pointer; font-size: 16px; color: #8a5a00; background: none; border: none;
+      padding: 0 4px; line-height: 1;
+    }
+    .bbox-tooltip-content {
+      padding: 10px 12px; font-size: 13px; line-height: 1.6; max-height: 250px;
+      overflow-y: auto; white-space: pre-wrap; color: #222;
+    }
+    .bbox-controls {
+      display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .bbox-controls label { font-size: 11px; cursor: pointer; padding: 3px 8px; border-radius: 4px; border: 1px solid #ccc; }
+    .bbox-controls input[type="checkbox"]:checked + span { background: #0073e6; color: #fff; }
+    .bbox-controls label:has(input:checked) { background: #0073e6; color: #fff; border-color: #0073e6; }
+    .page-nav { font-size: 12px; margin-bottom: 8px; }
+    .page-nav button { padding: 2px 8px; font-size: 11px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<h1>Doc AI Extraction Tester <span id="healthBadge" class="health-badge"></span></h1>
+
+<div class="config-bar">
+  <div><label>All API calls and file uploads are proxied through this app's service principal.</label></div>
+  <button onclick="checkHealth()">Check Backend Health</button>
+</div>
+
+<div class="config-bar" style="flex-direction:column;align-items:stretch">
+  <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+    <div>
+      <label>Request ID</label>
+      <input class="field" id="lookupRequestId" placeholder="Paste request ID..." style="width:340px">
+    </div>
+    <button onclick="openRequest()">Open</button>
+    <button onclick="checkOperation()">Check GCP Op</button>
+    <button onclick="reprocessRequest()" style="background:#e67300">Reprocess</button>
+  </div>
+  <div id="lookupResult" style="font-size:11px;margin-top:4px"></div>
+</div>
+
+<div class="columns">
+  <!-- SYNC PANEL -->
+  <div class="panel">
+    <h2>Sync Extraction</h2>
+
+    <div class="step">
+      <div><span class="step-header">1. Start Request</span><span class="step-status pending" id="syncStep1Status">pending</span></div>
+      <label style="font-size:12px;margin-top:6px;display:block">Source System</label>
+      <input class="field" id="syncSource" value="test-ui" style="width:200px">
+      <br>
+      <button class="action" onclick="syncStart()">Start Request</button>
+      <div style="font-size:11px;color:#666;margin-top:4px">Request ID: <span id="syncRequestId">-</span></div>
+    </div>
+
+    <div class="step">
+      <div><span class="step-header">2. Upload File</span><span class="step-status pending" id="syncStep2Status">pending</span></div>
+      <input type="file" id="syncFile" accept=".pdf,.png,.jpg,.jpeg,.tiff,.tif,.gif,.bmp">
+      <br>
+      <button class="action" onclick="syncUpload()" id="syncUploadBtn" disabled>Upload to Volume</button>
+      <div id="syncUploadPaths"></div>
+    </div>
+
+    <div class="step">
+      <div><span class="step-header">3. Extract (Sync)</span><span class="step-status pending" id="syncStep3Status">pending</span></div>
+      <button class="action" onclick="syncExtract()" id="syncExtractBtn" disabled>Extract Document</button>
+    </div>
+
+    <div class="step">
+      <div><span class="step-header">Result</span></div>
+      <details style="margin-top:8px">
+        <summary style="font-size:12px;cursor:pointer">Raw JSON</summary>
+        <div class="result-json" id="syncResult">Waiting...</div>
+      </details>
+    </div>
+  </div>
+
+  <!-- ASYNC PANEL -->
+  <div class="panel">
+    <h2>Async Extraction</h2>
+
+    <div class="step">
+      <div><span class="step-header">1. Start Request</span><span class="step-status pending" id="asyncStep1Status">pending</span></div>
+      <label style="font-size:12px;margin-top:6px;display:block">Source System</label>
+      <input class="field" id="asyncSource" value="test-ui" style="width:200px">
+      <br>
+      <button class="action" onclick="asyncStart()">Start Request</button>
+      <div style="font-size:11px;color:#666;margin-top:4px">Request ID: <span id="asyncRequestId">-</span></div>
+    </div>
+
+    <div class="step">
+      <div><span class="step-header">2. Upload File(s)</span><span class="step-status pending" id="asyncStep2Status">pending</span></div>
+      <input type="file" id="asyncFiles" accept=".pdf,.png,.jpg,.jpeg,.tiff,.tif,.gif,.bmp" multiple>
+      <br>
+      <button class="action" onclick="asyncUpload()" id="asyncUploadBtn" disabled>Upload to Volume</button>
+      <div id="asyncUploadPaths"></div>
+    </div>
+
+    <div class="step">
+      <div><span class="step-header">3. Extract (Async)</span><span class="step-status pending" id="asyncStep3Status">pending</span></div>
+      <button class="action" onclick="asyncExtract()" id="asyncExtractBtn" disabled>Start Async Extraction</button>
+    </div>
+
+    <div class="step">
+      <div><span class="step-header">4. Poll Status</span><span class="step-status pending" id="asyncStep4Status">pending</span></div>
+      <button class="action" onclick="asyncPoll()" id="asyncPollBtn" disabled>Poll Status</button>
+      <button class="action" onclick="asyncAutoPoll()" id="asyncAutoPollBtn" disabled>Auto-Poll (10s)</button>
+      <div style="font-size:11px;color:#666;margin-top:4px">Status: <span id="asyncCurrentStatus">-</span></div>
+      <div id="asyncOperationInfo" style="font-size:11px;margin-top:4px"></div>
+    </div>
+
+    <div class="step">
+      <div><span class="step-header">Result</span></div>
+      <details style="margin-top:8px">
+        <summary style="font-size:12px;cursor:pointer">Raw JSON</summary>
+        <div class="result-json" id="asyncResult">Waiting...</div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- UNIFIED DOCUMENT VIEWER (full-width, below sync/async panels) -->
+<div id="docViewer" class="panel" style="margin-top:20px;display:none">
+  <h2>Document Viewer</h2>
+  <div id="docBboxViewer" class="bbox-viewer"></div>
+</div>
+
+<h2 style="margin-top:20px">Recent Requests (last 24h)</h2>
+<div style="margin-bottom:8px;display:flex;gap:6px;align-items:center">
+  <button class="action" onclick="loadRequests()" style="margin:0">Refresh</button>
+  <select id="statusFilter" onchange="loadRequests()" style="padding:5px 8px;font-size:12px;border:1px solid #ccc;border-radius:4px">
+    <option value="">All Statuses</option>
+    <option value="CREATED">CREATED</option>
+    <option value="PROCESSING">PROCESSING</option>
+    <option value="COMPLETED">COMPLETED</option>
+    <option value="FAILED">FAILED</option>
+  </select>
+  <span id="requestCount" style="font-size:11px;color:#666"></span>
+</div>
+<div style="overflow-x:auto">
+  <table id="requestsTable" style="width:100%;border-collapse:collapse;font-size:12px;background:#fff;border:1px solid #ddd;border-radius:6px">
+    <thead>
+      <tr style="background:#f0f0f0;text-align:left">
+        <th style="padding:8px;border-bottom:1px solid #ddd">Request ID</th>
+        <th style="padding:8px;border-bottom:1px solid #ddd">Source</th>
+        <th style="padding:8px;border-bottom:1px solid #ddd">Mode</th>
+        <th style="padding:8px;border-bottom:1px solid #ddd">Status</th>
+        <th style="padding:8px;border-bottom:1px solid #ddd">Files</th>
+        <th style="padding:8px;border-bottom:1px solid #ddd">Created</th>
+        <th style="padding:8px;border-bottom:1px solid #ddd">Actions</th>
+      </tr>
+    </thead>
+    <tbody id="requestsBody"></tbody>
+  </table>
+</div>
+
+<h2 style="margin-top:20px">Request Log</h2>
+<div class="log-area" id="logArea"></div>
+
+<script>
+  // --- State ---
+  let syncState = { requestId: null, fileName: null, volumePath: null, fileDataUrl: null };
+  let asyncState = { requestId: null, volumePath: null, fileDataUrls: [], pollTimer: null };
+
+  // --- Helpers ---
+  function log(msg) {
+    const area = document.getElementById('logArea');
+    const ts = new Date().toISOString().substr(11, 12);
+    area.textContent += `[${ts}] ${msg}\n`;
+    area.scrollTop = area.scrollHeight;
+  }
+
+  function setStatus(id, state) {
+    const el = document.getElementById(id);
+    el.className = `step-status ${state}`;
+    el.textContent = state;
+  }
+
+  function showPaths(containerId, paths) {
+    const el = document.getElementById(containerId);
+    el.innerHTML = paths.map(p => `<div class="path-display">${p}</div>`).join('');
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function apiFetch(path, options = {}) {
+    const url = `/api${path}`;
+    const headers = { ...options.headers };
+    if (options.json) {
+      headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(options.json);
+      delete options.json;
+    }
+    log(`${options.method || 'GET'} ${path}`);
+    const resp = await fetch(url, { ...options, headers });
+    const data = await resp.json();
+    if (!resp.ok) {
+      log(`ERROR ${resp.status}: ${JSON.stringify(data)}`);
+      throw new Error(data.detail || `HTTP ${resp.status}`);
+    }
+    log(`OK: ${JSON.stringify(data).substring(0, 200)}`);
+    return data;
+  }
+
+  async function uploadToVolume(volumePath, file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    log(`UPLOAD ${file.name} (${file.size} bytes) -> ${volumePath}`);
+    const resp = await fetch(`/upload?volume_path=${encodeURIComponent(volumePath)}`, {
+      method: 'POST',
+      body: formData,
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      log(`UPLOAD ERROR ${resp.status}: ${JSON.stringify(data)}`);
+      throw new Error(data.detail || `Upload failed: ${resp.status}`);
+    }
+    log(`Uploaded ${file.name} -> ${data.path}`);
+    return data.path;
+  }
+
+  // --- Bounding Box Viewer ---
+  const LAYER_COLORS = {
+    blocks:     { stroke: 'rgba(255, 0, 0, 0.6)',   fill: 'rgba(255, 0, 0, 0.05)',   label: 'Blocks' },
+    paragraphs: { stroke: 'rgba(0, 128, 255, 0.6)', fill: 'rgba(0, 128, 255, 0.05)', label: 'Paragraphs' },
+    lines:      { stroke: 'rgba(0, 180, 0, 0.6)',   fill: 'rgba(0, 180, 0, 0.05)',   label: 'Lines' },
+    tokens:     { stroke: 'rgba(200, 100, 0, 0.5)', fill: 'rgba(200, 100, 0, 0.03)', label: 'Tokens' },
+    form_fields:{ stroke: 'rgba(160, 0, 200, 0.7)', fill: 'rgba(160, 0, 200, 0.08)', label: 'Form Fields' },
+  };
+
+  /**
+   * Render the bbox viewer for one or more documents.
+   * @param {string} containerId - DOM id
+   * @param {Array} docs - [{name, pages, text}] — each doc has pages[] with bbox data
+   * @param {Array} imageDataUrls - parallel array of data URLs (may be null/empty)
+   * @param {object} meta - {duration_seconds} optional metadata to display
+   */
+  function showDocViewer(docs, imageDataUrls, meta) {
+    const panel = document.getElementById('docViewer');
+    panel.style.display = '';
+    renderBboxViewer('docBboxViewer', docs, imageDataUrls, meta);
+    panel.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function renderBboxViewer(containerId, docs, imageDataUrls, meta) {
+    const container = document.getElementById(containerId);
+    if (!docs || !docs.length) {
+      container.innerHTML = '<div style="color:#888;font-size:12px">No page data available</div>';
+      return;
+    }
+
+    let html = '';
+
+    // Duration badge
+    if (meta && meta.duration_seconds != null) {
+      const dur = meta.duration_seconds;
+      const label = dur >= 60 ? `${(dur / 60).toFixed(1)}m` : `${dur.toFixed(1)}s`;
+      html += `<div style="margin-bottom:8px"><span style="background:#e8f0fe;color:#1a73e8;padding:3px 10px;border-radius:10px;font-size:11px;font-weight:600">Duration: ${label}</span></div>`;
+    }
+
+    // Doc selector (tabs) if multiple docs
+    if (docs.length > 1) {
+      html += `<div id="${containerId}-docTabs" style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap">`;
+      docs.forEach((doc, i) => {
+        const style = i === 0
+          ? 'background:#0073e6;color:#fff;border-color:#0073e6'
+          : 'background:#fff;color:#333;border-color:#ccc';
+        html += `<button class="doc-tab-btn" style="margin:0;padding:3px 10px;font-size:11px;border:1px solid;border-radius:4px;cursor:pointer;${style}" data-doc="${i}" data-viewer="${containerId}">${doc.name || 'Doc ' + (i+1)}</button>`;
+      });
+      html += '</div>';
+    }
+
+    // Page nav
+    const firstPages = docs[0].pages || [];
+    html += `<div class="page-nav" id="${containerId}-pageNav" ${firstPages.length <= 1 ? 'style="display:none"' : ''}>
+      Page <span id="${containerId}-pageNum">1</span> / <span id="${containerId}-pageTotal">${firstPages.length}</span>
+      <button onclick="bboxNav('${containerId}', -1)">Prev</button>
+      <button onclick="bboxNav('${containerId}', 1)">Next</button>
+    </div>`;
+
+    // Layer toggles
+    html += '<div class="bbox-controls">';
+    for (const [key, cfg] of Object.entries(LAYER_COLORS)) {
+      const checked = (key === 'paragraphs' || key === 'lines') ? 'checked' : '';
+      html += `<label><input type="checkbox" data-layer="${key}" ${checked} onchange="bboxRedraw('${containerId}')"> <span>${cfg.label}</span></label>`;
+    }
+    html += '</div>';
+
+    const imgSrc = (imageDataUrls && imageDataUrls[0]) || '';
+    html += `<div id="${containerId}-docLabel" style="font-size:12px;font-weight:600;padding:6px 0;color:#333">${docs[0].name || 'Doc 1'} — Page 1</div>`;
+    html += `<div style="display:flex;gap:12px;align-items:flex-start">
+      <div class="bbox-container" id="${containerId}-bboxContainer">
+        <img id="${containerId}-img" src="${imgSrc}" style="display:none">
+        <canvas id="${containerId}-canvas" class="${imgSrc ? 'bbox-overlay' : ''}" style="${imgSrc ? '' : 'display:block'}"></canvas>
+      </div>
+      <div class="bbox-tooltip" id="${containerId}-tooltip" style="display:none;position:relative;flex-shrink:0">
+        <div class="bbox-tooltip-header">
+          <span id="${containerId}-tooltipLabel">Extracted Text</span>
+          <button class="bbox-tooltip-close" onclick="document.getElementById('${containerId}-tooltip').style.display='none';bboxRedraw('${containerId}')">&times;</button>
+        </div>
+        <div class="bbox-tooltip-content" id="${containerId}-tooltipText"></div>
+      </div>
+    </div>`;
+
+    container.innerHTML = html;
+    container._bboxState = { docs, currentDoc: 0, currentPage: 0, imageDataUrls: imageDataUrls || [] };
+
+    // Wire doc tab clicks
+    container.querySelectorAll('.doc-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        bboxSelectDoc(btn.dataset.viewer, parseInt(btn.dataset.doc));
+      });
+    });
+
+    // Wire canvas click for bbox hit detection
+    const canvas = document.getElementById(`${containerId}-canvas`);
+    canvas.addEventListener('click', (e) => bboxClick(containerId, e));
+
+    const img = document.getElementById(`${containerId}-img`);
+    if (imgSrc) {
+      img.style.display = 'none';
+      img.onload = () => { img.style.display = ''; bboxRedraw(containerId); };
+      img.onerror = () => { img.style.display = 'none'; bboxRedraw(containerId); };
+      img.src = imgSrc;
+      if (img.complete && img.naturalWidth) { img.style.display = ''; bboxRedraw(containerId); }
+      else { bboxRedraw(containerId); }
+    } else {
+      bboxRedraw(containerId);
+    }
+  }
+
+  function bboxSelectDoc(containerId, docIdx) {
+    const container = document.getElementById(containerId);
+    const state = container._bboxState;
+    state.currentDoc = docIdx;
+    state.currentPage = 0;
+
+    // Update tab styles
+    const tabs = container.querySelectorAll(`#${containerId}-docTabs button`);
+    tabs.forEach((btn, i) => {
+      if (i === docIdx) {
+        btn.style.background = '#0073e6'; btn.style.color = '#fff'; btn.style.borderColor = '#0073e6';
+      } else {
+        btn.style.background = '#fff'; btn.style.color = '#333'; btn.style.borderColor = '#ccc';
+      }
+    });
+
+    // Update page nav
+    const pages = state.docs[docIdx].pages || [];
+    document.getElementById(`${containerId}-pageNum`).textContent = '1';
+    document.getElementById(`${containerId}-pageTotal`).textContent = pages.length;
+    document.getElementById(`${containerId}-pageNav`).style.display = pages.length > 1 ? '' : 'none';
+
+    // Update doc label
+    const docLabel = document.getElementById(`${containerId}-docLabel`);
+    if (docLabel) docLabel.textContent = `${state.docs[docIdx].name || 'Doc ' + (docIdx + 1)} — Page 1`;
+
+    // Update image
+    const img = document.getElementById(`${containerId}-img`);
+    const imgSrc = (state.imageDataUrls && state.imageDataUrls[docIdx]) || '';
+    if (imgSrc) {
+      img.style.display = 'none';
+      img.onload = () => { img.style.display = ''; bboxRedraw(containerId); };
+      img.onerror = () => { img.style.display = 'none'; bboxRedraw(containerId); };
+      img.src = imgSrc;
+    } else {
+      img.style.display = 'none';
+    }
+
+    bboxRedraw(containerId);
+  }
+
+  function bboxNav(containerId, delta) {
+    const container = document.getElementById(containerId);
+    const state = container._bboxState;
+    const pages = state.docs[state.currentDoc].pages || [];
+    state.currentPage = Math.max(0, Math.min(pages.length - 1, state.currentPage + delta));
+    document.getElementById(`${containerId}-pageNum`).textContent = state.currentPage + 1;
+    bboxRedraw(containerId);
+  }
+
+  function bboxRedraw(containerId, highlightItem) {
+    const container = document.getElementById(containerId);
+    const state = container._bboxState;
+    if (!state) return;
+
+    const doc = state.docs[state.currentDoc];
+    const pages = doc.pages || [];
+    if (!pages.length) return;
+    const page = pages[state.currentPage];
+    if (!page) return;
+
+    // Update doc label
+    const docLabel = document.getElementById(`${containerId}-docLabel`);
+    if (docLabel) docLabel.textContent = `${doc.name || 'Doc ' + (state.currentDoc + 1)} — Page ${state.currentPage + 1}`;
+
+    const img = document.getElementById(`${containerId}-img`);
+    const canvas = document.getElementById(`${containerId}-canvas`);
+
+    const maxW = Math.min(900, container.clientWidth - 4 || 900);
+    let w, h;
+    if (img && img.naturalWidth && img.style.display !== 'none') {
+      const scale = Math.min(maxW / img.naturalWidth, 1);
+      w = Math.round(img.naturalWidth * scale);
+      h = Math.round(img.naturalHeight * scale);
+    } else {
+      w = Math.min(maxW, page.width || maxW);
+      h = page.height ? Math.round(w * page.height / page.width) : Math.round(w * 1.4);
+    }
+
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    const hasImage = img && img.naturalWidth && img.style.display !== 'none';
+    if (hasImage) {
+      // Image is visible underneath; canvas overlays it for bboxes only
+      img.style.width = w + 'px';
+      img.style.height = h + 'px';
+      canvas.className = 'bbox-overlay';
+      canvas.style.position = '';
+      canvas.style.cursor = 'crosshair';
+    } else {
+      canvas.className = '';
+      canvas.style.position = 'static';
+      canvas.style.display = 'block';
+      canvas.style.cursor = 'crosshair';
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    if (!hasImage) {
+      // No image — draw white background for text rendering
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#eee';
+      ctx.strokeRect(0, 0, w, h);
+    }
+
+    // Collect all clickable items for hit detection
+    const clickableItems = [];
+
+    const checkboxes = container.querySelectorAll('input[data-layer]');
+    const enabledLayers = [];
+    checkboxes.forEach(cb => { if (cb.checked) enabledLayers.push(cb.dataset.layer); });
+
+    for (const layerKey of enabledLayers) {
+      const cfg = LAYER_COLORS[layerKey];
+      let items;
+      if (layerKey === 'form_fields') {
+        items = [];
+        for (const ff of (page.form_fields || [])) {
+          if (ff.field && ff.field.bbox) items.push({ ...ff.field, _ffLabel: 'Field' });
+          if (ff.value && ff.value.bbox) items.push({ ...ff.value, _ffLabel: 'Value' });
+        }
+      } else {
+        items = page[layerKey] || [];
+      }
+
+      for (const item of items) {
+        if (!item.bbox || item.bbox.length < 4) continue;
+        const isHighlighted = highlightItem && item === highlightItem;
+
+        ctx.beginPath();
+        ctx.moveTo(item.bbox[0].x * w, item.bbox[0].y * h);
+        for (let i = 1; i < item.bbox.length; i++) ctx.lineTo(item.bbox[i].x * w, item.bbox[i].y * h);
+        ctx.closePath();
+
+        if (isHighlighted) {
+          ctx.fillStyle = 'rgba(255, 200, 0, 0.3)';
+          ctx.strokeStyle = 'rgba(255, 150, 0, 1)';
+          ctx.lineWidth = 2.5;
+        } else {
+          ctx.fillStyle = cfg.fill;
+          ctx.strokeStyle = cfg.stroke;
+          ctx.lineWidth = layerKey === 'tokens' ? 0.5 : 1.5;
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        // Store for click detection
+        clickableItems.push({
+          item, layerKey,
+          x0: item.bbox[0].x, y0: item.bbox[0].y,
+          x1: item.bbox[1].x, y1: item.bbox[2].y,
+        });
+      }
+    }
+
+    // Store clickable items on state for hit detection
+    state._clickableItems = clickableItems;
+    state._canvasW = w;
+    state._canvasH = h;
+
+    // If no image, render text for lines/paragraphs on canvas
+    if (!hasImage) {
+      const textItems = (page.lines || []).length ? page.lines : page.paragraphs || [];
+      for (const item of textItems) {
+        if (!item.bbox || item.bbox.length < 4 || !item.text) continue;
+        const x0 = item.bbox[0].x * w, y0 = item.bbox[0].y * h;
+        const x1 = item.bbox[1].x * w, y1 = item.bbox[2].y * h;
+        const bw = x1 - x0, bh = y1 - y0;
+        ctx.save();
+        ctx.rect(x0, y0, bw, bh);
+        ctx.clip();
+        const fontSize = Math.max(10, Math.min(15, bh * 0.7));
+        ctx.font = `${fontSize}px -apple-system, sans-serif`;
+        ctx.fillStyle = '#222';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(item.text, x0 + 2, y0 + bh / 2);
+        ctx.restore();
+      }
+    }
+  }
+
+  function bboxClick(containerId, event) {
+    const container = document.getElementById(containerId);
+    const state = container._bboxState;
+    if (!state || !state._clickableItems) return;
+
+    const canvas = document.getElementById(`${containerId}-canvas`);
+    const tooltip = document.getElementById(`${containerId}-tooltip`);
+    const tooltipLabel = document.getElementById(`${containerId}-tooltipLabel`);
+    const tooltipText = document.getElementById(`${containerId}-tooltipText`);
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const cx = (event.clientX - rect.left) * scaleX;
+    const cy = (event.clientY - rect.top) * scaleY;
+    const nx = cx / state._canvasW;
+    const ny = cy / state._canvasH;
+
+    // Find smallest bbox containing the click
+    let best = null, bestArea = Infinity;
+    for (const ci of state._clickableItems) {
+      if (nx >= ci.x0 && nx <= ci.x1 && ny >= ci.y0 && ny <= ci.y1) {
+        const area = (ci.x1 - ci.x0) * (ci.y1 - ci.y0);
+        if (area < bestArea) { best = ci; bestArea = area; }
+      }
+    }
+
+    if (best) {
+      const text = best.item.text || '(No text for this element)';
+      const label = best.item._ffLabel
+        ? `Form ${best.item._ffLabel}`
+        : best.layerKey.charAt(0).toUpperCase() + best.layerKey.slice(1).replace('_', ' ');
+      tooltipLabel.textContent = label;
+      tooltipText.textContent = text;
+
+      // Show panel and align its top margin with the clicked bbox
+      tooltip.style.display = '';
+      const bboxTopPx = best.y0 * state._canvasH / scaleY;
+      tooltip.style.marginTop = bboxTopPx + 'px';
+
+      bboxRedraw(containerId, best.item);
+    } else {
+      tooltip.style.display = 'none';
+      bboxRedraw(containerId);
+    }
+  }
+
+  // --- Health ---
+  async function checkHealth() {
+    try {
+      const data = await apiFetch('/health');
+      const badge = document.getElementById('healthBadge');
+      const workerAlive = data.poll_worker?.alive;
+      badge.textContent = workerAlive ? `healthy (polls: ${data.poll_worker.polls_completed})` : 'degraded';
+      badge.className = `health-badge ${workerAlive ? 'ok' : 'bad'}`;
+    } catch (e) {
+      const badge = document.getElementById('healthBadge');
+      badge.textContent = 'unreachable';
+      badge.className = 'health-badge bad';
+    }
+  }
+
+  // --- SYNC FLOW ---
+  async function syncStart() {
+    try {
+      setStatus('syncStep1Status', 'running');
+      const data = await apiFetch('/requests/start', {
+        method: 'POST',
+        json: { source_system: document.getElementById('syncSource').value },
+      });
+      syncState.requestId = data.request_id;
+      syncState.volumePath = data.upload_volume_path;
+      document.getElementById('syncRequestId').textContent = data.request_id;
+      setStatus('syncStep1Status', 'done');
+      document.getElementById('syncUploadBtn').disabled = false;
+    } catch (e) {
+      setStatus('syncStep1Status', 'error');
+    }
+  }
+
+  async function syncUpload() {
+    const file = document.getElementById('syncFile').files[0];
+    if (!file) { alert('Select a file first'); return; }
+    try {
+      setStatus('syncStep2Status', 'running');
+      const uploadedPath = await uploadToVolume(syncState.volumePath, file);
+      syncState.fileName = file.name;
+      syncState.fileDataUrl = await fileToDataUrl(file);
+      showPaths('syncUploadPaths', [uploadedPath]);
+      setStatus('syncStep2Status', 'done');
+      document.getElementById('syncExtractBtn').disabled = false;
+    } catch (e) {
+      setStatus('syncStep2Status', 'error');
+    }
+  }
+
+  async function syncExtract() {
+    try {
+      setStatus('syncStep3Status', 'running');
+      const data = await apiFetch('/extract/sync', {
+        method: 'POST',
+        json: { request_id: syncState.requestId, file_name: syncState.fileName },
+      });
+      setStatus('syncStep3Status', 'done');
+      document.getElementById('syncResult').textContent = JSON.stringify(data, null, 2);
+      // Wrap sync result as a single doc for the viewer
+      const syncDoc = {
+        name: syncState.fileName,
+        pages: data.document?.pages || [],
+        text: data.document?.text || '',
+      };
+      showDocViewer([syncDoc], [syncState.fileDataUrl]);
+    } catch (e) {
+      setStatus('syncStep3Status', 'error');
+      document.getElementById('syncResult').textContent = `Error: ${e.message}`;
+    }
+  }
+
+  // --- ASYNC FLOW ---
+  async function asyncStart() {
+    try {
+      setStatus('asyncStep1Status', 'running');
+      const data = await apiFetch('/requests/start', {
+        method: 'POST',
+        json: { source_system: document.getElementById('asyncSource').value },
+      });
+      asyncState.requestId = data.request_id;
+      asyncState.volumePath = data.upload_volume_path;
+      asyncState.fileDataUrls = [];
+      document.getElementById('asyncRequestId').textContent = data.request_id;
+      setStatus('asyncStep1Status', 'done');
+      document.getElementById('asyncUploadBtn').disabled = false;
+    } catch (e) {
+      setStatus('asyncStep1Status', 'error');
+    }
+  }
+
+  async function asyncUpload() {
+    const files = document.getElementById('asyncFiles').files;
+    if (!files.length) { alert('Select file(s) first'); return; }
+    try {
+      setStatus('asyncStep2Status', 'running');
+      const paths = [];
+      for (const file of files) {
+        const p = await uploadToVolume(asyncState.volumePath, file);
+        paths.push(p);
+        asyncState.fileDataUrls.push(await fileToDataUrl(file));
+      }
+      showPaths('asyncUploadPaths', paths);
+      setStatus('asyncStep2Status', 'done');
+      document.getElementById('asyncExtractBtn').disabled = false;
+    } catch (e) {
+      setStatus('asyncStep2Status', 'error');
+    }
+  }
+
+  async function asyncExtract() {
+    try {
+      setStatus('asyncStep3Status', 'running');
+      const data = await apiFetch('/extract/async', {
+        method: 'POST',
+        json: { request_id: asyncState.requestId },
+      });
+      setStatus('asyncStep3Status', 'done');
+      document.getElementById('asyncCurrentStatus').textContent = data.status;
+      document.getElementById('asyncPollBtn').disabled = false;
+      document.getElementById('asyncAutoPollBtn').disabled = false;
+    } catch (e) {
+      setStatus('asyncStep3Status', 'error');
+    }
+  }
+
+  async function asyncPoll() {
+    try {
+      setStatus('asyncStep4Status', 'running');
+      const data = await apiFetch(`/requests/${asyncState.requestId}/status`);
+      document.getElementById('asyncCurrentStatus').textContent = data.status;
+
+      // Show operation info
+      let opHtml = '';
+      if (data.duration_seconds != null) {
+        const dur = data.duration_seconds;
+        const label = dur >= 60 ? `${(dur / 60).toFixed(1)}m` : `${dur.toFixed(1)}s`;
+        opHtml += `<span style="background:#e8f0fe;color:#1a73e8;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">Duration: ${label}</span> `;
+      }
+      if (data.gcs_input_path) opHtml += `<div class="path-display">${data.gcs_input_path}</div>`;
+      if (data.operation_console_url) opHtml += `<a href="${data.operation_console_url}" target="_blank" style="color:#0073e6;font-size:11px">View in GCP Console</a>`;
+      if (data.error_detail) opHtml += `<div style="color:red;margin-top:4px">${data.error_detail}</div>`;
+      document.getElementById('asyncOperationInfo').innerHTML = opHtml;
+
+      if (data.status === 'COMPLETED') {
+        setStatus('asyncStep4Status', 'done');
+        clearAutoPoll();
+        const result = await apiFetch(`/requests/${asyncState.requestId}/result`);
+        document.getElementById('asyncResult').textContent = JSON.stringify(result, null, 2);
+        // Build multi-doc viewer from all results
+        if (result.results && result.results.length > 0) {
+          const docs = result.results.map((r, i) => ({
+            name: r.file_name || `Doc ${i + 1}`,
+            pages: r.extracted_json?.pages || [],
+            text: r.extracted_json?.text || '',
+          }));
+          // Also fetch duration from status
+          let meta = {};
+          try {
+            const st = await apiFetch(`/requests/${asyncState.requestId}/status`);
+            meta = { duration_seconds: st.duration_seconds };
+          } catch(e) {}
+          showDocViewer(docs, asyncState.fileDataUrls, meta);
+        }
+      } else if (data.status === 'FAILED') {
+        setStatus('asyncStep4Status', 'error');
+        clearAutoPoll();
+        document.getElementById('asyncResult').textContent = `FAILED: ${data.error_detail}`;
+      } else {
+        setStatus('asyncStep4Status', 'running');
+      }
+    } catch (e) {
+      setStatus('asyncStep4Status', 'error');
+    }
+  }
+
+  function asyncAutoPoll() {
+    if (asyncState.pollTimer) { clearAutoPoll(); return; }
+    document.getElementById('asyncAutoPollBtn').textContent = 'Stop Polling';
+    asyncPoll();
+    asyncState.pollTimer = setInterval(asyncPoll, 10000);
+  }
+
+  function clearAutoPoll() {
+    if (asyncState.pollTimer) {
+      clearInterval(asyncState.pollTimer);
+      asyncState.pollTimer = null;
+    }
+    document.getElementById('asyncAutoPollBtn').textContent = 'Auto-Poll (10s)';
+  }
+
+  // --- Lookup / Reprocess ---
+  async function openRequest(rid) {
+    rid = rid || document.getElementById('lookupRequestId').value.trim();
+    if (!rid) { alert('Enter a request ID'); return; }
+    document.getElementById('lookupRequestId').value = rid;
+
+    try {
+      const data = await apiFetch(`/requests/${rid}/status`);
+
+      // Status bar
+      let html = `<strong>Status:</strong> ${data.status} | <strong>Mode:</strong> ${data.mode || '-'} | <strong>Files:</strong> ${data.file_count || 0}`;
+      if (data.duration_seconds != null) {
+        const dur = data.duration_seconds;
+        html += ` | <strong>Duration:</strong> ${dur >= 60 ? (dur / 60).toFixed(1) + 'm' : dur.toFixed(1) + 's'}`;
+      }
+      if (data.gcs_input_path) html += `<br><strong>GCS Input:</strong> <span class="path-display">${data.gcs_input_path}</span>`;
+      if (data.gcs_output_path) html += `<br><strong>GCS Output:</strong> <span class="path-display">${data.gcs_output_path}</span>`;
+      if (data.operation_console_url) html += `<br><a href="${data.operation_console_url}" target="_blank" style="color:#0073e6">View in GCP Console</a>`;
+      if (data.operation_id) html += `<br><strong>Operation:</strong> <span style="font-family:monospace;font-size:10px">${data.operation_id}</span>`;
+      if (data.error_detail) html += `<br><strong style="color:red">Error:</strong> ${data.error_detail}`;
+      document.getElementById('lookupResult').innerHTML = html;
+
+      // Route to correct panel based on mode
+      if (data.status === 'COMPLETED') {
+        try {
+          const result = await apiFetch(`/requests/${rid}/result`);
+          if (result.results && result.results.length > 0) {
+            const docs = result.results.map((r, i) => ({
+              name: r.file_name || `Doc ${i + 1}`,
+              pages: r.extracted_json?.pages || [],
+              text: r.extracted_json?.text || '',
+            }));
+            const meta = { duration_seconds: data.duration_seconds };
+
+            // Fetch original files from volume via backend API
+            const imageDataUrls = [];
+            for (const doc of docs) {
+              try {
+                const fileData = await apiFetch(`/requests/${rid}/file/${encodeURIComponent(doc.name)}`);
+                imageDataUrls.push(fileData.data_url);
+              } catch (e) {
+                imageDataUrls.push(null);
+              }
+            }
+
+            if (data.mode === 'sync') {
+              syncState.requestId = rid;
+              document.getElementById('syncRequestId').textContent = rid;
+              setStatus('syncStep1Status', 'done');
+              setStatus('syncStep2Status', 'done');
+              setStatus('syncStep3Status', 'done');
+              document.getElementById('syncResult').textContent = JSON.stringify(result, null, 2);
+            } else {
+              asyncState.requestId = rid;
+              asyncState.fileDataUrls = imageDataUrls;
+              document.getElementById('asyncRequestId').textContent = rid;
+              document.getElementById('asyncCurrentStatus').textContent = 'COMPLETED';
+              setStatus('asyncStep1Status', 'done');
+              setStatus('asyncStep2Status', 'done');
+              setStatus('asyncStep3Status', 'done');
+              setStatus('asyncStep4Status', 'done');
+              document.getElementById('asyncResult').textContent = JSON.stringify(result, null, 2);
+            }
+            showDocViewer(docs, imageDataUrls, meta);
+
+          }
+        } catch (e) {
+          document.getElementById('lookupResult').innerHTML += `<br><span style="color:red">Failed to load results: ${e.message}</span>`;
+        }
+      }
+
+      // If PROCESSING, auto-attach polling
+      if (data.status === 'PROCESSING') {
+        asyncState.requestId = rid;
+        asyncState.fileDataUrls = [];
+        document.getElementById('asyncRequestId').textContent = rid;
+        document.getElementById('asyncCurrentStatus').textContent = 'PROCESSING';
+        setStatus('asyncStep1Status', 'done');
+        setStatus('asyncStep2Status', 'done');
+        setStatus('asyncStep3Status', 'done');
+        document.getElementById('asyncPollBtn').disabled = false;
+        document.getElementById('asyncAutoPollBtn').disabled = false;
+        asyncAutoPoll();
+      }
+    } catch (e) {
+      document.getElementById('lookupResult').innerHTML = `<span style="color:red">${e.message}</span>`;
+    }
+  }
+
+  async function debugRequest() {
+    const rid = document.getElementById('lookupRequestId').value.trim();
+    if (!rid) { alert('Enter a request ID'); return; }
+    try {
+      const data = await apiFetch(`/requests/${rid}/debug`);
+      document.getElementById('lookupResult').innerHTML =
+        `<strong>Debug (${data.mode}):</strong><pre style="background:#1e1e1e;color:#d4d4d4;padding:8px;border-radius:4px;font-size:11px;max-height:300px;overflow:auto;margin-top:4px">${JSON.stringify(data, null, 2)}</pre>`;
+    } catch (e) {
+      document.getElementById('lookupResult').innerHTML = `<span style="color:red">${e.message}</span>`;
+    }
+  }
+
+  async function checkOperation() {
+    const rid = document.getElementById('lookupRequestId').value.trim();
+    if (!rid) { alert('Enter a request ID'); return; }
+    try {
+      const data = await apiFetch(`/requests/${rid}/check-operation`);
+      const opResult = data.operation_result || {};
+      let html = `<strong>Operation ID:</strong> <code style="font-size:10px">${data.operation_id}</code>`;
+      html += `<br><strong>Done:</strong> ${opResult.done || false}`;
+      if (opResult.done && opResult.success) {
+        html += ` | <strong style="color:green">Success</strong>`;
+        if (opResult.statuses) {
+          html += '<br><strong>Per-file results:</strong><ul style="margin:4px 0 0 16px;font-size:11px">';
+          for (const s of opResult.statuses) {
+            const icon = s.status_code === 0 ? '&#9989;' : '&#10060;';
+            html += `<li>${icon} ${s.input_gcs_source} ${s.status_message ? '— ' + s.status_message : ''}</li>`;
+          }
+          html += '</ul>';
+        }
+      } else if (opResult.done && !opResult.success) {
+        html += ` | <strong style="color:red">Failed:</strong> ${opResult.error || 'Unknown'}`;
+        if (opResult.statuses) {
+          html += '<br><strong>Per-file details:</strong><ul style="margin:4px 0 0 16px;font-size:11px">';
+          for (const s of opResult.statuses) {
+            const icon = s.status_code === 0 ? '&#9989;' : '&#10060;';
+            html += `<li>${icon} ${s.input_gcs_source} — code:${s.status_code} ${s.status_message || ''}</li>`;
+          }
+          html += '</ul>';
+        }
+      } else {
+        html += ' | <strong style="color:#856404">Still running...</strong>';
+      }
+      if (data.error) html += `<br><span style="color:red">${data.error}</span>`;
+      document.getElementById('lookupResult').innerHTML = html;
+    } catch (e) {
+      document.getElementById('lookupResult').innerHTML = `<span style="color:red">${e.message}</span>`;
+    }
+  }
+
+  async function reprocessRequest() {
+    const rid = document.getElementById('lookupRequestId').value.trim();
+    if (!rid) { alert('Enter a request ID'); return; }
+    try {
+      const data = await apiFetch(`/requests/${rid}/reprocess`, { method: 'POST' });
+      if (data.status === 'PROCESSING') {
+        // Async re-triggered — set up polling in the async panel
+        asyncState.requestId = rid;
+        asyncState.fileDataUrls = [];
+        document.getElementById('asyncRequestId').textContent = rid;
+        document.getElementById('asyncCurrentStatus').textContent = 'PROCESSING';
+        setStatus('asyncStep1Status', 'done');
+        setStatus('asyncStep2Status', 'done');
+        setStatus('asyncStep3Status', 'done');
+        document.getElementById('asyncPollBtn').disabled = false;
+        document.getElementById('asyncAutoPollBtn').disabled = false;
+
+        let html = `<span style="color:green">Re-submitted ${data.files_reprocessed} file(s). Status: PROCESSING.</span>`;
+        html += `<br><span style="font-size:11px">Operation: <code>${data.operation_id}</code></span>`;
+        html += `<br><span style="font-size:11px">Polling enabled in Async panel.</span>`;
+        document.getElementById('lookupResult').innerHTML = html;
+
+        // Start auto-polling
+        asyncAutoPoll();
+      } else {
+        document.getElementById('lookupResult').innerHTML = `<span style="color:green">Reset to ${data.status}. Upload files and re-submit extraction.</span>`;
+      }
+    } catch (e) {
+      document.getElementById('lookupResult').innerHTML = `<span style="color:red">${e.message}</span>`;
+    }
+  }
+
+  // --- Request List ---
+  const STATUS_COLORS = {
+    CREATED: '#666', PROCESSING: '#856404', COMPLETED: '#155724', FAILED: '#721c24'
+  };
+  const STATUS_BG = {
+    CREATED: '#eee', PROCESSING: '#fff3cd', COMPLETED: '#d4edda', FAILED: '#f8d7da'
+  };
+
+  async function loadRequests() {
+    const status = document.getElementById('statusFilter').value;
+    const qs = status ? `?status=${status}` : '';
+    try {
+      const data = await apiFetch(`/requests${qs}`);
+      document.getElementById('requestCount').textContent = `${data.count} request(s)`;
+      const tbody = document.getElementById('requestsBody');
+      if (!data.requests.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="padding:12px;text-align:center;color:#888">No requests found</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.requests.map(r => {
+        const ts = new Date(r.created_at).toLocaleTimeString();
+        const statusBadge = `<span style="padding:2px 8px;border-radius:10px;font-size:11px;background:${STATUS_BG[r.status]};color:${STATUS_COLORS[r.status]}">${r.status}</span>`;
+        const shortId = r.request_id;
+        const canReprocess = r.status === 'FAILED' || r.status === 'COMPLETED';
+        const actions = `
+          <button class="action" style="margin:0;padding:2px 8px;font-size:11px" onclick="openRequest('${r.request_id}')">Open</button>
+          ${canReprocess ? `<button class="action" style="margin:0;padding:2px 8px;font-size:11px;background:#e67300" onclick="quickReprocess('${r.request_id}')">Reprocess</button>` : ''}
+        `;
+        return `<tr style="border-bottom:1px solid #eee">
+          <td style="padding:6px 8px;font-family:monospace;font-size:11px" title="${r.request_id}">${shortId}</td>
+          <td style="padding:6px 8px">${r.source_system || '-'}</td>
+          <td style="padding:6px 8px">${r.mode || '-'}</td>
+          <td style="padding:6px 8px">${statusBadge}</td>
+          <td style="padding:6px 8px">${r.file_count || 0}</td>
+          <td style="padding:6px 8px">${ts}</td>
+          <td style="padding:6px 8px">${actions}</td>
+        </tr>`;
+      }).join('');
+    } catch (e) {
+      log('Failed to load requests: ' + e.message);
+    }
+  }
+
+  function quickReprocess(rid) {
+    document.getElementById('lookupRequestId').value = rid;
+    reprocessRequest();
+  }
+
+  // Check health and load requests on page load
+  checkHealth();
+  loadRequests();
+</script>
+</body>
+</html>

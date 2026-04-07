@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Databricks
+.bundle/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+
+# Secrets - never commit these
+*.json.key
+*.pem
+
+# Internal design docs with env-specific details
+api/DESIGN.md

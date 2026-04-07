@@ -1,0 +1,8 @@
+fastapi==0.115.0
+uvicorn==0.30.6
+psycopg2-binary==2.9.9
+google-cloud-documentai==2.29.0
+google-cloud-storage==2.18.0
+google-auth==2.34.0
+python-multipart==0.0.9
+databricks-sdk==0.36.0

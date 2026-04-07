@@ -1,0 +1,33 @@
+command:
+  - uvicorn
+  - app:app
+  - --host
+  - 0.0.0.0
+  - --port
+  - "8000"
+
+env:
+  - name: GCP_PROJECT_ID
+    value: "<your-gcp-project-number>"
+  - name: GCP_LOCATION
+    value: "us"
+  - name: GCP_PROCESSOR_ID
+    value: "<your-processor-id>"
+  - name: GCP_PROCESSOR_VERSION
+    value: "<your-processor-version>"
+  - name: GCS_BUCKET
+    value: "<your-gcs-bucket>"
+  - name: GCP_SA_KEY_JSON
+    valueFrom: gcp-sa-key
+  - name: LAKEBASE_PASSWORD
+    valueFrom: lakebase-pwd
+  - name: PGHOST
+    value: "<your-lakebase-host>"
+  - name: PGDATABASE
+    value: "<your-lakebase-database>"
+  - name: PGUSER
+    value: "<your-lakebase-user>"
+  - name: APP_SIZE
+    value: "small"
+  - name: VOLUME_PATH
+    value: "/Volumes/<catalog>/<schema>/<volume>"
